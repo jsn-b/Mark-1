@@ -51,6 +51,25 @@ public class NotebookAdapter extends ListAdapter<Notebook, NotebookAdapter.Noteb
         holder.textViewDescription.setText(currentNotebook.description);
     }
 
+    // Add this method inside NotebookAdapter.java
+    public Notebook getNotebookAt(int position) {
+        return getItem(position);
+    }
+
+
+    // ...after the onBindViewHolder method
+    private OnItemClickListener listener;
+
+    public interface OnItemClickListener {
+        void onItemClick(Notebook notebook);
+    }
+
+    public void setOnItemClickListener(OnItemClickListener listener) {
+        this.listener = listener;
+    }
+
+
+
     // The ViewHolder describes an item view and metadata about its place within the RecyclerView.
     // It holds the actual views (TextViews, etc.) for a single list item.
     class NotebookViewHolder extends RecyclerView.ViewHolder {
@@ -61,6 +80,14 @@ public class NotebookAdapter extends ListAdapter<Notebook, NotebookAdapter.Noteb
             super(itemView);
             textViewTitle = itemView.findViewById(R.id.text_view_title);
             textViewDescription = itemView.findViewById(R.id.text_view_description);
+            itemView.setOnClickListener(v -> {
+                int position = getAdapterPosition();
+                if (listener != null && position != RecyclerView.NO_POSITION) {
+                    listener.onItemClick(getItem(position));
+                }
+            });
+
         }
+
     }
 }

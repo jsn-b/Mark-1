@@ -15,6 +15,7 @@
             android:id="@+id/text_view_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:textStyle="bold"
             android:text="Notebook Title"
             android:textAppearance="@style/TextAppearance.AppCompat.Large" />
 
@@ -23,6 +24,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:textColor="#242323"
             android:text="Notebook Description" />
 
     </LinearLayout>

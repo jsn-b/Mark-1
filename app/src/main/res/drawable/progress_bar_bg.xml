@@ -1,0 +1,4 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="#200447FF" /> <!-- 20% opacity blue background -->
+</shape>

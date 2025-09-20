@@ -20,6 +20,10 @@ public interface NotebookDAO {
     @Delete
     void delete(Notebook notebook);
 
+    // Add this method to NotebookDao.java
+    @Query("SELECT * FROM notebooks WHERE id = :notebookId")
+    LiveData<Notebook> getNotebookById(int notebookId);
+
     // The @Query annotation lets us write our own custom SQL to read data.
     // This query says: "SELECT all columns FROM the 'notebooks' table
     // and ORDER them by ID in descending order (newest first)."

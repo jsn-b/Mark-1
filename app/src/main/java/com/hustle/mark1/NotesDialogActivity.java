@@ -31,7 +31,7 @@ public class NotesDialogActivity extends AppCompatActivity {
         // We use an AlertDialog to get the standard dialog buttons
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setView(getLayoutInflater().inflate(R.layout.activity_notes_dialog, null));
-        builder.setTitle("Add Note");
+        builder.setTitle("Mark1 Notes Wizard").setCancelable(false);
 
         builder.setPositiveButton("Save", (dialog, which) -> { /* Will be overridden */ });
         builder.setNegativeButton("Cancel", (dialog, which) -> finish());

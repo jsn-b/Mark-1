@@ -36,4 +36,20 @@ public class NotebookViewModel extends AndroidViewModel {
     public void insert(Page page) {
         mRepository.insert(page);
     }
+
+    // Add this method to NotebookViewModel.java
+    public LiveData<List<Page>> getPagesForNotebook(int notebookId) {
+        return mRepository.getPagesForNotebook(notebookId);
+    }
+
+    // Add this method to NotebookViewModel.java
+    public void delete(Page page) {
+        mRepository.delete(page);
+    }
+
+    // Add this method to NotebookViewModel.java
+    public LiveData<Notebook> getNotebookById(int notebookId) {
+        return mRepository.getNotebookById(notebookId);
+    }
+
 }

@@ -44,7 +44,22 @@ class NotebookRepository {
         });
     }
 
-    // Add this to NotebookViewModel.java
+    // Add this method to NotebookRepository.java
+    LiveData<List<Page>> getPagesForNotebook(int notebookId) {
+        return mPageDao.getPagesForNotebook(notebookId);
+    }
+
+    // Add this method to NotebookRepository.java
+    void delete(Page page) {
+        AppDatabase.databaseWriteExecutor.execute(() -> {
+            mPageDao.delete(page);
+        });
+    }
+
+    // Add this method to NotebookRepository.java
+    LiveData<Notebook> getNotebookById(int notebookId) {
+        return mNotebookDao.getNotebookById(notebookId);
+    }
 
 
 }

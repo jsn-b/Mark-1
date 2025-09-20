@@ -1,27 +1,32 @@
 package com.hustle.mark1;
-import android.os.Bundle;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.widget.EditText;
 
-import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.lifecycle.ViewModelProvider;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
+import android.os.Bundle;
 import android.provider.Settings;
+import android.view.LayoutInflater;
 import android.view.Menu;
-import android.widget.CompoundButton;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.Toast;
+
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
-import com.hustle.mark1.repository.NotebookAdapter;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.ItemTouchHelper;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.hustle.mark1.repository.Notebook;
+import com.hustle.mark1.repository.NotebookAdapter;
 import com.hustle.mark1.repository.NotebookViewModel;
 
 public class MainActivity extends AppCompatActivity {
@@ -32,6 +37,7 @@ public class MainActivity extends AppCompatActivity {
     public static final String SWITCH_STATE_KEY = "SwitchState";
 
     private ActivityResultLauncher<Intent> overlayPermissionLauncher;
+    private ActivityResultLauncher<Intent> screenCaptureLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -41,42 +47,77 @@ public class MainActivity extends AppCompatActivity {
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
 
+        // This launcher gets the result from the screen capture permission dialog.
+        screenCaptureLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK) {
+                        // Permission granted. Start the service with the permission data.
+                        Intent serviceIntent = new Intent(this, FloatingButtonService.class);
+                        serviceIntent.putExtra("resultData", result.getData());
+                        startService(serviceIntent);
+                    } else {
+                        // Permission denied.
+                        Toast.makeText(this, "Screen Capture permission denied.", Toast.LENGTH_SHORT).show();
+                        if (serviceSwitch != null) {
+                            serviceSwitch.setChecked(false); // Turn the switch off
+                        }
+                    }
+                });
+
+        // This launcher handles the result from the overlay permission screen.
+        overlayPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (Settings.canDrawOverlays(this)) {
+                        // Overlay permission granted, now ask for screen capture.
+                        requestScreenCapturePermission();
+                    } else {
+                        Toast.makeText(this, "Draw Over Other Apps permission denied.", Toast.LENGTH_SHORT).show();
+                        if (serviceSwitch != null) {
+                            serviceSwitch.setChecked(false);
+                        }
+                    }
+                });
+
         // 1. Set up RecyclerView
         RecyclerView recyclerView = findViewById(R.id.notebook_recycler_view);
         final NotebookAdapter adapter = new NotebookAdapter();
+        adapter.setOnItemClickListener(notebook -> {
+            Intent intent = new Intent(MainActivity.this, NotebookDetailActivity.class);
+            intent.putExtra(NotebookDetailActivity.EXTRA_NOTEBOOK_ID, notebook.id);
+            startActivity(intent);
+        });
         recyclerView.setAdapter(adapter);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
+
+        // Swipe-to-Delete logic
+        new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(0,
+                ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT) {
+            @Override
+            public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder, @NonNull RecyclerView.ViewHolder target) {
+                return false;
+            }
+
+            @Override
+            public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
+                Notebook notebookToDelete = adapter.getNotebookAt(viewHolder.getAdapterPosition());
+                mNotebookViewModel.delete(notebookToDelete);
+                Toast.makeText(MainActivity.this, "Notebook deleted", Toast.LENGTH_SHORT).show();
+            }
+        }).attachToRecyclerView(recyclerView);
 
         // 2. Get a reference to the ViewModel
         mNotebookViewModel = new ViewModelProvider(this).get(NotebookViewModel.class);
 
         // 3. Observe the LiveData from the ViewModel
-        // This is where the magic happens! The UI will automatically update
-        // whenever the data in the database changes.
-        mNotebookViewModel.getAllNotebooks().observe(this, notebooks -> {
-            // Update the cached copy of the words in the adapter.
-            adapter.submitList(notebooks);
-        });
+        mNotebookViewModel.getAllNotebooks().observe(this, adapter::submitList);
 
         // 4. Set up the "Add Notebook" FAB
         FloatingActionButton fab = findViewById(R.id.fab_add_notebook);
         fab.setOnClickListener(view -> showAddNotebookDialog());
-
-        overlayPermissionLauncher =
-        registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
-            if (Settings.canDrawOverlays(this)) {
-                // Permission granted, start the service
-                startFloatingButtonService();
-            } else {
-                // Permission denied, update the switch state
-                serviceSwitch.setChecked(false);
-            }
-        });
-
-
     }
 
-    // Add this new method to MainActivity.java
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(R.menu.main_menu, menu);
@@ -94,16 +135,32 @@ public class MainActivity extends AppCompatActivity {
             editor.apply();
 
             if (isChecked) {
-                // If switch is turned ON, check for permission
-                checkOverlayPermission();
+                // When turning ON, start the full permission flow.
+                checkOverlayAndAskForCapturePermission();
             } else {
-                // If switch is turned OFF, stop the service
-                Intent serviceIntent = new Intent(this, FloatingButtonService.class);
-                stopService(serviceIntent);
+                // When turning OFF, just stop the service.
+                stopService(new Intent(this, FloatingButtonService.class));
             }
         });
         return true;
     }
+
+    private void checkOverlayAndAskForCapturePermission() {
+        if (!Settings.canDrawOverlays(this)) {
+            // Ask for overlay permission first
+            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
+            overlayPermissionLauncher.launch(intent);
+        } else {
+            // Overlay permission is already granted, so ask for screen capture
+            requestScreenCapturePermission();
+        }
+    }
+
+    private void requestScreenCapturePermission() {
+        MediaProjectionManager mediaProjectionManager = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+        screenCaptureLauncher.launch(mediaProjectionManager.createScreenCaptureIntent());
+    }
+
     private void showAddNotebookDialog() {
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         LayoutInflater inflater = getLayoutInflater();
@@ -127,22 +184,4 @@ public class MainActivity extends AppCompatActivity {
 
         builder.show();
     }
-
-    private void checkOverlayPermission() {
-        if (!Settings.canDrawOverlays(this)) {
-            // If permission is not granted, request it.
-            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:" + getPackageName()));
-            overlayPermissionLauncher.launch(intent);
-        } else {
-            // Permission is already granted, start the service.
-            startFloatingButtonService();
-        }
-    }
-
-    private void startFloatingButtonService() {
-        Intent serviceIntent = new Intent(this, FloatingButtonService.class);
-        startService(serviceIntent);
-    }
-
 }

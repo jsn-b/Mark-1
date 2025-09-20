@@ -33,6 +33,7 @@
     android:layout_margin="16dp"
     android:src="@drawable/ic_add"
     app:tint="@android:color/white"
+    android:backgroundTint="@color/black"
     android:contentDescription="Add New Notebook"/>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
