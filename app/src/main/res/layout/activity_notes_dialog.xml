@@ -1,33 +1,42 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground"
     android:fillViewport="true">
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="600dp"
         android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:padding="32dp"
+        android:background="?android:attr/colorBackgroundFloating"
+        android:elevation="4dp">
 
         <ImageView
             android:id="@+id/image_preview"
             android:layout_width="match_parent"
-            android:layout_height="150dp"
-            android:scaleType="centerCrop"
+            android:layout_height="250dp"
+            android:scaleType="fitCenter"
+            android:adjustViewBounds="true"
+            android:background="@android:color/darker_gray"
             android:contentDescription="Screenshot Preview" />
 
         <Spinner
             android:id="@+id/notebook_spinner"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"/>
+            android:layout_height="48dp"
+            android:layout_marginTop="24dp"/>
 
         <EditText
             android:id="@+id/edit_text_note"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_height="150dp"
+            android:layout_marginTop="24dp"
+            android:gravity="top|start"
+            android:padding="12dp"
             android:hint="Enter your note..."
+            android:textSize="18sp"
             android:inputType="textMultiLine"/>
 
     </LinearLayout>

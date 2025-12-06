@@ -92,8 +92,7 @@ public class MainActivity extends AppCompatActivity {
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
 
         // Swipe-to-Delete logic
-        new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(0,
-                ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT) {
+        new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT) {
             @Override
             public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder, @NonNull RecyclerView.ViewHolder target) {
                 return false;
@@ -101,9 +100,29 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
-                Notebook notebookToDelete = adapter.getNotebookAt(viewHolder.getAdapterPosition());
-                mNotebookViewModel.delete(notebookToDelete);
-                Toast.makeText(MainActivity.this, "Notebook deleted", Toast.LENGTH_SHORT).show();
+                // 1. Capture the position and the item
+                int position = viewHolder.getAdapterPosition();
+                Notebook notebookToDelete = adapter.getNotebookAt(position);
+
+                // 2. Create the Confirmation Dialog
+                new androidx.appcompat.app.AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Delete Notebook")
+                        .setMessage("Are you sure you want to delete this notebook?")
+                        .setPositiveButton("Delete", (dialog, which) -> {
+                            // CONFIRMED: Actually delete from database
+                            mNotebookViewModel.delete(notebookToDelete);
+                            Toast.makeText(MainActivity.this, "Notebook deleted", Toast.LENGTH_SHORT).show();
+                        })
+                        .setNegativeButton("Cancel", (dialog, which) -> {
+                            // CANCELED: Important! We must notify the adapter to redraw the item
+                            // This makes the item "snap back" into the list
+                            adapter.notifyItemChanged(position);
+                        })
+                        // Handle the case where the user taps outside the dialog
+                        .setOnCancelListener(dialog -> {
+                            adapter.notifyItemChanged(position);
+                        })
+                        .show();
             }
         }).attachToRecyclerView(recyclerView);
 
